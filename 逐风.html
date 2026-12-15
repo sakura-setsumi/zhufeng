@@ -4227,7 +4227,11 @@ col*=mix(1.,.42,dayNight);
 col+=waterMask*(keyCol*spec+mix(fogCol,c1,.4)*fres*.36);
 col=mix(col,fogCol,smoothstep(38.,160.,length(v-cameraPosition)));
 gl_FragColor=vec4(col,1.);`+Ap}));vc.rotation.x=-oe/2;vc.position.y=-8.5;$n.add(vc);$n.fog=new $r(16764569,.0145);var Cp=new co(16775935,7304856,1.42),zn=new ho(16770225,2.75),rimLight=new ho(10011647,.95);$n.add(Cp,zn,zn.target,rimLight,rimLight.target);Ti.shadowMap.enabled=!0;Ti.shadowMap.type=lf;zn.castShadow=!0;Object.assign(zn.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:140});zn.shadow.mapSize.set(2048,2048);zn.shadow.normalBias=.045;zn.shadow.bias=-25e-5;
-var detailTex=(()=>{const c=document.createElement("canvas");c.width=c.height=1024;const g=c.getContext("2d"),img=g.createImageData(1024,1024),d=img.data;
+// One shared material set for all realms. Data textures use linear channels.
+const surfaceMaps=(()=>{
+const size=2048,count=size*size,mask=size-1
+const d=new Uint8ClampedArray(count*4)
+const normalXY=new Uint8Array(count*2),roughness=new Uint8ClampedArray(count)
 // Periodic value noise. Independent repeat counts keep stretched fibres seamless.
 const hash=(x,y,k)=>{
  let n=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(k,1442695041)
@@ -4240,16 +4244,34 @@ function field(u,v,w,h,k){
  const l=i&(w-1),r=(i+1)&(w-1),t=j&(h-1),f=(j+1)&(h-1)
  return (1-b)*((1-a)*hash(l,t,k)+a*hash(r,t,k))+b*((1-a)*hash(l,f,k)+a*hash(r,f,k))
 }
-for(let y=0;y<1024;y++)for(let x=0;x<1024;x++){
- const u=x/1024,v=y/1024,idx=(y*1024+x)*4
+for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+ const u=x/size,v=y/size,pixel=y*size+x,idx=pixel*4
  const cloud=field(u,v,4,4,1),p=u+.038*field(u,v,8,8,2),q=v+.05*cloud
- const sand=field(p,q,32,32,3)*.37+field(p,q,64,64,4)*.26+field(u,v,128,128,5)*.19+field(u,v,256,256,6)*.16+hash(x,y,7)*.12
+ const sand=field(p,q,32,32,3)*.37+field(p,q,64,64,4)*.26+field(u,v,128,128,5)*.19+field(u,v,256,256,6)*.16+field(u,v,512,512,16)*.09+hash(x,y,7)*.055
  const bend=v+.037*field(u,v,4,8,8)+.006*field(u,v,8,16,9)
- const fibre=.36*field(u,bend,4,32,10)+.34*field(u,bend,8,128,11)+.23*field(u,bend,16,256,12)+.14*field(u,bend,32,512,13)
+ const fibre=.36*field(u,bend,4,32,10)+.34*field(u,bend,8,128,11)+.23*field(u,bend,16,256,12)+.14*field(u,bend,32,512,13)+.08*field(u,bend,64,1024,17)
  const pores=field(p,q,8,8,14)*.46+field(p,q,16,16,15)*.28+cloud*.26
- d[idx]=128+306*sand;d[idx+1]=128+320*fibre;d[idx+2]=128+282*pores;d[idx+3]=255
+ const grit=field(u,v,1024,1024,18)
+ d[idx]=128+306*sand+26*grit;d[idx+1]=128+320*fibre;d[idx+2]=128+282*pores;d[idx+3]=255
+ roughness[pixel]=128+145*field(p,q,64,64,19)+92*pores-110*sand+46*grit
 }
-g.putImageData(img,0,0);const tx=new to(c);tx.wrapS=tx.wrapT=as;tx.anisotropy=Cn(8,Ti.capabilities.getMaxAnisotropy());tx.needsUpdate=!0;return tx})();
+// Centred differences wrap at the tile edges. Store tangent normal XY in RG8.
+for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+ const row=y*size,index=(row+x)*2
+ const nx=(d[(row+((x-1)&mask))*4]-d[(row+((x+1)&mask))*4])*.013
+ const ny=(d[(((y-1)&mask)*size+x)*4]-d[(((y+1)&mask)*size+x)*4])*.013
+ const scale=127/Math.sqrt(1+nx*nx+ny*ny)
+ normalXY[index]=Math.round(127.5+nx*scale);normalXY[index+1]=Math.round(127.5+ny*scale)
+}
+function dataMap(bytes,format,filter){
+ const tex=new tn({data:new Uint8Array(bytes.buffer),width:size,height:size})
+ tex.isDataTexture=true;tex.format=format;tex.flipY=false
+ tex.wrapS=tex.wrapT=as;tex.generateMipmaps=true
+ tex.anisotropy=Cn(filter,Ti.capabilities.getMaxAnisotropy());tex.needsUpdate=true
+ return {value:tex}
+}
+return {uDetail:dataMap(d,Fn,8),uSurfaceNormal:dataMap(normalXY,_u,4),uSurfaceRough:dataMap(roughness,xu,4),uFineSurface:{value:true}}
+})()
 var uPtPos={value:Array.from({length:6},()=>yn(0,-999,0))},uPtCol={value:Array.from({length:6},()=>bi(0))},uPtRad={value:new Float32Array(6).fill(14)};
 var Rp=new oo({vertexColors:!0,roughness:.74,metalness:.08,flatShading:!0,side:Ye}),Gy=new Nn({vertexColors:!0,side:Ye});
 Gy.onBeforeCompile=i=>{i.uniforms.uTime=yi.t;i.vertexShader=`varying vec3 wp;
@@ -4279,9 +4301,9 @@ pat=mix(pat,lanternPat,isRedLantern);
 float coreBoost=pow(ndv,2.3)*.28;
 diffuseColor.rgb*=pat;
 diffuseColor.rgb+=mix(vec3(.24,.34,.40),vec3(.38,.25,.08),max(isWarmWin,isRedLantern))*coreBoost;`)};
-Rp.onBeforeCompile=i=>{i.uniforms.uRealm=yi.realm;i.uniforms.uDetail=({value:detailTex});i.uniforms.uSunCol=yi.c3;i.uniforms.uSkyCol=yi.c2;i.uniforms.uSunDir=yi.sun;i.uniforms.uPtPos=uPtPos;i.uniforms.uPtCol=uPtCol;i.uniforms.uPtRad=uPtRad;i.vertexShader=`attribute vec2 aGrain;varying vec2 grainUV;varying vec3 surfacePos;attribute float aMat;varying vec3 wp;varying float vMat;
+Rp.onBeforeCompile=i=>{i.uniforms.uRealm=yi.realm;Object.assign(i.uniforms,surfaceMaps);i.uniforms.uSunCol=yi.c3;i.uniforms.uSkyCol=yi.c2;i.uniforms.uSunDir=yi.sun;i.uniforms.uPtPos=uPtPos;i.uniforms.uPtCol=uPtCol;i.uniforms.uPtRad=uPtRad;i.vertexShader=`attribute vec2 aGrain;varying vec2 grainUV;varying vec3 surfacePos;attribute float aMat;varying vec3 wp;varying float vMat;
 `+i.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-wp=(modelMatrix*vec4(position,1.)).xyz;vMat=aMat;surfacePos=position;grainUV=aGrain/256.;`),i.fragmentShader=`uniform float uRealm;varying vec2 grainUV;varying vec3 surfacePos;uniform sampler2D uDetail;uniform vec3 uSunCol,uSkyCol,uSunDir;uniform vec3 uPtPos[6];uniform vec3 uPtCol[6];uniform float uPtRad[6];varying vec3 wp;varying float vMat;
+wp=(modelMatrix*vec4(position,1.)).xyz;vMat=aMat;surfacePos=position;grainUV=aGrain/256.;`),i.fragmentShader=`uniform float uRealm;varying vec2 grainUV;varying vec3 surfacePos;uniform sampler2D uDetail,uSurfaceNormal,uSurfaceRough;uniform bool uFineSurface;uniform vec3 uSunCol,uSkyCol,uSunDir;uniform vec3 uPtPos[6];uniform vec3 uPtCol[6];uniform float uPtRad[6];varying vec3 wp;varying float vMat;
 float speck(vec3 v){v=fract(v*vec3(.1031,.103,.0973));v+=dot(v,v.yxz+33.33);return fract((v.x+v.y)*v.z);}
 float patina(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(mix(speck(i),speck(i+vec3(1,0,0)),f.x),mix(speck(i+vec3(0,1,0)),speck(i+vec3(1,1,0)),f.x),f.y),mix(mix(speck(i+vec3(0,0,1)),speck(i+vec3(1,0,1)),f.x),mix(speck(i+vec3(0,1,1)),speck(i+1.),f.x),f.y),f.z);}
@@ -4410,7 +4432,19 @@ if(mid==1||mid==4||mid==5||mid==6||mid==10){
 }
 diffuseColor.rgb*=colMul*tintMix;
 diffuseColor.rgb*=mix(vec3(.74,.78,.87),vec3(1.04,1.01,.98),smoothstep(-10.,14.,wp.y));`).replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
-roughnessFactor=clamp(matRough,0.06,0.96);`).replace("#include <metalnessmap_fragment>",`#include <metalnessmap_fragment>
+// Project small pores on the dominant face. Brushed surfaces follow their beam.
+bool directional=mid>=12&&mid<=19;
+vec2 texPlane=wAbs.y>=max(wAbs.x,wAbs.z)?surfacePos.xz:(wAbs.x>wAbs.z?surfacePos.zy:surfacePos.xy);
+vec2 microUV=directional?grainUV*vec2(.23,.78):texPlane*.37;
+vec2 uvDx=dFdx(microUV),uvDy=dFdy(microUV);
+vec2 microNormal=vec2(0.);
+float visibleDetail=1.-smoothstep(.008,.043,footprint);
+if(uFineSurface&&visibleDetail>0.){
+  float variation=textureGrad(uSurfaceRough,microUV,uvDx,uvDy).r-.5;
+  matRough+=variation*visibleDetail*(directional?(mid>=17?.068:.15):mix(.12,.37,matRough));
+  microNormal=textureGrad(uSurfaceNormal,microUV,uvDx,uvDy).rg*2.-1.;
+}
+roughnessFactor=clamp(matRough,0.10,0.96);`).replace("#include <metalnessmap_fragment>",`#include <metalnessmap_fragment>
 metalnessFactor=clamp(matMetal,0.0,0.96);`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
 {vec3 vSurfPos=-vViewPosition;vec3 vSigmaX=dFdx(vSurfPos);vec3 vSigmaY=dFdy(vSurfPos);vec3 vN=normal;
 vec3 R1=cross(vSigmaY,vN);vec3 R2=cross(vN,vSigmaX);float fDet=dot(vSigmaX,R1);
@@ -4418,6 +4452,11 @@ vec3 R1=cross(vSigmaY,vN);vec3 R2=cross(vN,vSigmaX);float fDet=dot(vSigmaX,R1);
 float dBs=dFdx(bumpH),dBt=dFdy(bumpH);
 vec3 slope=(dBs*R1+dBt*R2)*sign(fDet)/max(abs(fDet),1e-10);
 slope*=bumpAmt*.018*detailFade;
+// Convert the tangent perturbation to view space using the UV derivatives.
+vec3 tangent=R1*uvDx.x+R2*uvDy.x,bitangent=R1*uvDx.y+R2*uvDy.y;
+float strength=visibleDetail*clamp(bumpAmt*.68,.032,.22);
+slope-=(tangent*microNormal.x+bitangent*microNormal.y)*sign(fDet)*strength
+       *inversesqrt(max(1e-22,max(dot(tangent,tangent),dot(bitangent,bitangent))));
 normal=normalize(vN-slope*inversesqrt(1.+dot(slope,slope)*16.));}`).replace("#include <dithering_fragment>",`vec3 viewDirW=normalize(cameraPosition-wp);
 float rimAmt=pow(1.-max(dot(wn,viewDirW),0.),3.2);
 float sunFacing=max(dot(wn,uSunDir),0.)*.5+.5;
@@ -5746,6 +5785,7 @@ function fv(){
 
 ie("quality").onclick=()=>{
  economy=!economy
+ surfaceMaps.uFineSurface.value=!economy
  const size=economy?1024:2048
  zn.shadow.mapSize.set(size,size)
  zn.shadow.map?.dispose()
