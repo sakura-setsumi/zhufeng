@@ -11894,9 +11894,9 @@ function rescue(){if(highRoute){if(highGame.free){Eh(si);Pr(true);return}if(!hig
 ie("rescue").onclick=()=>{Jp();rescue()}
 function Eh(i){if(highRoute){leaveVista();safeHigh(i,true);highGame.held=false;highGame.free=null;highGame.finale=0}clearHint();stepVelocity=stepOffset=0;guide=null;stride=0;landing=0;resetJumpPose();boostTimer=0;lastBoostPad=lastBouncePad=null;resetTimed();resetMagic();ln=null,zp(0),support=An=ne=i;let t=highRoute||i.j?0:1.8;St.set(i.x-ht(i.a)*t,i.y,i.z-Pt(i.a)*t),gc=xc=Ss=ws=Uo=uv=0,_c=-.14+bp(i),Zi=-i.dir,wh(),vh=bp(i),ev(),kp()}function Ah(i){if(highRoute){highGame.best=0;highGame.flow=0;ie("skyTour").hidden=true;journey.practice=i!==0;journey.misses.clear();showModes(true)}ie("rescue").hidden=true;lastRescue=-Infinity;hv=Ji=i,zo=Th=0,resetShards(),Eh(starts[i]),_n="menu",ie("title").textContent="\u9010\u98CE",ie("sub").textContent=highRoute?"云巅线　·　从海港到云上 1,500 米":"十境之间\u3000\xB7\u3000自由视角跑酷",ie("start").innerHTML="\u5F00\u59CB\u65C5\u7A0B <b>\u27F6</b>",ie("tag").textContent="W I N D B O R N E　 /　 "+String(i+1).padStart(2,"0")+" — 10",[...ie("chapters").children].forEach((t,e)=>t.classList.toggle("sel",i===e))}ko.forEach((i,t)=>{let e=document.createElement("button");e.innerHTML="<span>"+String(t+1).padStart(2,"0")+"</span>"+i,e.onclick=()=>Ah(t),ie("chapters").append(e)});
 let guide=null,support=null,third=true,stride=0,landing=0
-const jumpPose={active:false,running:false,lead:-1,v0:10,air:0,land:0,landStyle:0,drop:0,tx:0,ty:0,init:false}
+const jumpPose={active:false,running:false,lead:-1,v0:10,air:0,land:0,landStyle:0,drop:0,tx:0,ty:0,sx:0,sz:0,estDist:0,armScale:.1,init:false}
 function resetJumpPose(){
- jumpPose.active=false;jumpPose.running=false;jumpPose.air=0;jumpPose.land=0;jumpPose.drop=0;jumpPose.tx=0;jumpPose.ty=0;jumpPose.init=false
+ jumpPose.active=false;jumpPose.running=false;jumpPose.air=0;jumpPose.land=0;jumpPose.drop=0;jumpPose.tx=0;jumpPose.ty=0;jumpPose.sx=St.x;jumpPose.sz=St.z;jumpPose.estDist=0;jumpPose.armScale=.1;jumpPose.init=false
 }
 function startJumpPose(vy){
  const speed=Math.hypot(gc,xc)
@@ -11906,9 +11906,15 @@ function startJumpPose(vy){
    const swing=ht(stride)
    jumpPose.lead=Math.abs(swing)>.14?(swing>=0?1:-1):-jumpPose.lead
  }
+ const v0=Math.max(vy||0,8.5)
+ const airTime=highRoute?v0*(1/46+1/Math.sqrt(46*58)):2*v0/34
  jumpPose.active=true
  jumpPose.running=running
- jumpPose.v0=Math.max(vy||0,8.5)
+ jumpPose.v0=v0
+ jumpPose.sx=St.x
+ jumpPose.sz=St.z
+ jumpPose.estDist=speed*airTime
+ jumpPose.armScale=Bo(.1,.6,Jn(jumpPose.estDist/6))
  jumpPose.air=0
  jumpPose.land=0
 }
@@ -12506,6 +12512,8 @@ function follow(dt,menu){
  if(!An&&!flying){
    if(!jumpPose.active)startJumpPose(Math.max(Math.abs(Ss),9))
    jumpPose.air+=dt
+   const jumpDist=Math.max(jumpPose.estDist,Math.hypot(St.x-jumpPose.sx,St.z-jumpPose.sz))
+   jumpPose.armScale=Bo(.1,.6,Jn(jumpDist/6))
  }else{
    if(flying)jumpPose.active=false
    if(jumpPose.land>0){
@@ -12582,7 +12590,9 @@ function follow(dt,menu){
        curl=isLeadArm?.56:.44
      }
      if(highGame.climb)curl=.32
-     const restArmX=-.125,restArmZ=side*.23,restElbow=.19,armScale=.6
+     const restArmX=-.125,restArmZ=side*.23,restElbow=.19
+     const groundScale=Bo(.1,.6,run)
+     const armScale=An?Bo(groundScale,jumpPose.armScale,vLand):flying?.45:jumpPose.armScale
      jx=Bo(restArmX,jx,armScale)
      jz=Bo(restArmZ,jz,armScale)
      bx=Bo(restElbow,bx,armScale)
