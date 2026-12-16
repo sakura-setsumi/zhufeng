@@ -12582,6 +12582,10 @@ function follow(dt,menu){
        curl=isLeadArm?.56:.44
      }
      if(highGame.climb)curl=.32
+     const restArmX=-.125,restArmZ=side*.23,restElbow=.19,armScale=.3
+     jx=Bo(restArmX,jx,armScale)
+     jz=Bo(restArmZ,jz,armScale)
+     bx=Bo(restElbow,bx,armScale)
      const s=limb.pose||(limb.pose={jx,jz,bx,fx:0,curl})
      if(!jumpPose.init){s.jx=jx;s.jz=jz;s.bx=bx;s.curl=curl}
      else{s.jx=Bo(s.jx,jx,blend);s.jz=Bo(s.jz,jz,blend);s.bx=Bo(s.bx,bx,blend);s.curl=Bo(s.curl,curl,blend)}
