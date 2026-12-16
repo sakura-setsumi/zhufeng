@@ -64,6 +64,93 @@ function verifyRoute() {
     for (let j=1; j<path.length-1; j++) check(path[j].next === path[j+1], grade+' 中途断开')
   }
   check(counts.黄===4 && counts.红===3 && counts.紫===2, '鱼市捷径数量错误')
+  // 吊篮后栏和两侧边缘在最高、最低及水平摆幅极值时都不能撞上固定墙檐。
+  const basket = market.stops[16]
+  Eh(basket)
+  for(const hz of [1.43,1.1]) for(let phase=0;phase<8;phase++){
+    moveMarket(phase*Math.PI/4/hz)
+    const angle = basket.surfaceAngle
+    for(const [u,v] of [[-1.26,-1.38],[0,-1.38],[1.26,-1.38],[-1.4,-1.68],[0,0]]){
+      St.set(basket.x+u*Pt(angle)+v*ht(angle),basket.y+.002,basket.z-u*ht(angle)+v*Pt(angle))
+      Op()
+      const all = _h
+      _h = all.filter(tree=>tree.m!==basket.rig)
+      const overlap = penetration(St)
+      _h = all
+      check(overlap<.006,'吊篮与相邻墙檐相交 '+phase+' '+u+'/'+v)
+    }
+  }
+  moveMarket(0)
+  const zones = precincts.filter(b=>b.chambers)
+  const plans = [
+    ['水车巷',36,19,41,4,3,2], ['白瀑背洞',37,-40,-17,4,3,4],
+    ['环星书阁',37,430,446,3,3,5], ['沉沙神庙',38,-62,-88,3,2,7],
+    ['极光观测站',36,131,144,4,2,5], ['潮窟船坞',39,-20,0,4,3,8],
+    ['悬寺钟谷',36,260,277,4,3,2], ['倒生根井',38,-156,-180,4,3,4],
+    ['天门日轮',44,1480,1500,3,3,13]
+  ]
+  check(zones.length===9,'核心段数量错误')
+  let crossings=0,cutCount=0
+  for(const [index,b] of zones.entries()){
+    const [name,size,from,to,yellow,red,expected] = plans[index]
+    const line=[b.p,...b.route,b.q]
+    check(b.i===index+1&&b.room===name&&line.length===size&&b.p.y===from&&b.q.y===to,'路线或海拔不匹配 '+name)
+    check(b.chambers.length>=3 && b.chambers.every(([s,e])=>line.slice(s-1,e).every(p=>p.room)),name+' 室内路径缺失')
+    const remain={黄:yellow,红:red,紫:2}
+    for(const {grade,path} of b.cuts){
+      const first=path[0],end=path.at(-1),skip=end.landmarkId-first.landmarkId-1
+      check(({黄:[1,2],红:[4,5],紫:[7,8]})[grade[0]].includes(skip),name+grade+' 跨度不正确')
+      check(first.cut===path[1] && path.slice(1,-1).every((p,j)=>p.next===path[j+2]),name+grade+' 捷径断开')
+      Eh(first)
+      Zi=-Math.atan2(first.cut.x-St.x,first.cut.z-St.z)
+      check(highTarget(true)===line[first.landmarkId]&&highTarget()===first.cut,name+grade+' 导向不正确')
+      remain[grade[0]]--
+      cutCount++
+    }
+    check(Object.values(remain).every(n=>n===0),name+' 捷径数量错误')
+    const cross=(x,z,u,v)=>x*v-z*u
+    let hits=0
+    for(let j=1;j<line.length;j++)for(let k=1;k<j-1;k++){
+      const a=line[k-1],b=line[k],c=line[j-1],d=line[j]
+      const det=cross(b.u-a.u,b.v-a.v,d.u-c.u,d.v-c.v)
+      const s=cross(c.u-a.u,c.v-a.v,d.u-c.u,d.v-c.v)/det
+      const t=cross(c.u-a.u,c.v-a.v,b.u-a.u,b.v-a.v)/det
+      if(s>0&&s<1&&t>0&&t<1){
+        check(Math.abs(Bo(a.y,b.y,s)-Bo(c.y,d.y,t))>4,name+' 错层高度不足 '+k+'/'+j)
+        hits++
+      }
+    }
+    check(hits===expected,name+' 错层数不匹配 '+hits)
+    crossings+=hits
+    Eh(b.p)
+    lastMapTime=-1
+    drawRadar()
+    check(!miniMap.hidden&&mapPen.getImageData(144,144,1,1).data[3]>0,name+' 小地图未绘制玩家')
+  }
+  _n='menu'
+  drawRadar()
+  check(miniMap.hidden,'小地图应随菜单隐藏')
+  _n='play'
+  const mechanisms=marketRigs.filter(m=>m.motion)
+  check(mechanisms.length===13,'缺少活动机构')
+  for(const rig of mechanisms){
+    const [p]=rig.stops
+    Eh(p)
+    const origin=St.clone(),offset=rig.offset.clone()
+    for(const phase of [0,.5,1,1.5,2]){
+      moveMarket(phase*Math.PI/rig.motion[0])
+      Op()
+      const delta=rig.offset.clone().sub(offset)
+      const world=origin.clone().add(yn(delta.x,delta.y,-delta.z))
+      check(St.distanceTo(world)<.001,p.type+' 未随机构移动')
+      const floor=pc(St.x,p.y+.26,St.z,.67)
+      check(Math.abs(floor-p.y)<.09&&Sh===rig,p.type+' 碰撞面未随机构移动')
+      const pos=St.clone()
+      pos.y=floor+.002
+      check(penetration(pos)<.008,p.type+' 移动时碰撞异常')
+    }
+  }
+  moveMarket(zo)
   // 在水平投影上求线段交点，再检查相交时脚下的高度差。
   for (const [low,high] of [[13,18],[12,25],[10,26]]) {
     const [a,b] = market.stops.slice(low-1,low+1)
@@ -119,6 +206,17 @@ function verifyRoute() {
   highGame.finale = 0
 
   for (const p of we.filter(a=>a.travel)) {
+    // 跨区动画直接写入玩家位置，单测启动和落地不能检测中途穿墙。
+    for(const lateral of [-4.1,-2,0,2,4.1]){
+      for(let step=1;step<160;step++){
+        const t=step/160,curve=skyCurve(p,t)
+        const offset=aerialOffset(p,t,p.travel==='wall'?Math.min(-.18,lateral):lateral)
+        const side=curve.side+offset
+        St.set(p.x+curve.along*ht(p.dir)+side*Pt(p.dir),curve.y+skin,p.z+curve.along*Pt(p.dir)-side*ht(p.dir))
+        Op()
+        check(penetration(St)<.023,(p.place||p.type)+' 转场穿模 '+lateral+' '+step)
+      }
+    }
     Eh(p)
     Ji = p.i
     ws = .15
@@ -155,7 +253,7 @@ function verifyRoute() {
   highFall()
   for(let k=0;k<78;k++)nv(1/120)
   check(ne===boat && An && St.clone().sub(yn(boat.x,boat.y,boat.z)).distanceTo(local)<.04,'移动甲板复活偏移')
-  return {districts:precincts.length, layouts:layouts.size, jumps,rooms,walls,shortcuts:counts}
+  return {districts:precincts.length, layouts:layouts.size, jumps,rooms,walls,marketCuts:counts,realmCuts:cutCount,crossings}
 }
 
 async function main() {
