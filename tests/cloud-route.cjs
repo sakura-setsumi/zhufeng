@@ -8,44 +8,116 @@ function verifyRoute() {
   function check(ok, description) {
     if (!ok) throw Error(description)
   }
+  // 从实际边界向内退一小段起跳，按真实速度驱动胶囊碰撞和抓边。
+  function jumpTest(a,g,run){
+    const ang=Math.atan2(g.x-a.x,g.z-a.z),dx=ht(ang),dz=Pt(ang)
+    const distance=Math.hypot(a.x-g.x,a.z-g.z)
+    let lip=0
+    for(let i=0;i<140;i++){
+        const k=i*.05
+        if(!onCourse(a,a.x+dx*k,a.y-(a.form==='瓦'?.9*Math.abs(ht(ang-a.a)*k)/a.w:0),a.z+dz*k))break
+        lip=k
+    }
+    const [back,sprint,brake]=run
+    const along=Math.max(0,lip-back)
+    let y=a.y-(a.form==='瓦'?.9*Math.abs(ht(ang-a.a)*along)/a.w:0)
+    St.set(a.x+dx*along,y+.003,a.z+dz*along)
+    Op()
+    const h=pc(St.x,St.y+.31,St.z,.77)
+    if(!Number.isFinite(h)||Math.abs(h-y)>.23)return false
+    St.y=h+.002
+    if(penetration(St)>.018)return false
+    Si={KeyW:true,Space:true,ShiftLeft:sprint}
+    ne=An=support=a;Zi=-ang;Ji=a.i
+    const speed=sprint?11.6:8.95
+    gc=dx*speed;xc=dz*speed;Ss=0
+    flight=highGame.climb=highGame.aim=null;highGame.flow=highGame.fail=highGame.finale=0;highGame.floor=a.y-10;ws=.14;boostTimer=0
+    for(let k=0;k<132;k++){
+        const progress=(St.x-a.x)*dx+(St.z-a.z)*dz
+        if(St.y<a.y-3.2||progress>distance+3)break
+        if(progress>=distance-brake)Si.KeyW=false
+        nv(1/120)
+        if(ne===g&&An)return true
+        if(An&&k>3||highGame.fail)break
+    }
+    return false
+  }
+  const runs = [[.78,false,1],[.28,false,.85],[1.46,false,1.3],[.15,false,1],
+    [.34,true,1.47],[.86,true,1],[.13,true,1.1],[.16,false,0],[.52,true,0]]
   const layouts = new Map()
   check(starts.length === 10 && shardItems.length === 30 && si.y === 1500, '十境或风羽数量异常')
+  check(Math.min(...we.map(p=>p.y)) === -180, '地下高度带异常')
+  const market = precincts[0]
+  check(market.stops.length === 48 && market.route.length === 34, '鱼市应有 36 个主线节点和 12 个中间落点')
+  const counts = {黄:0, 红:0, 紫:0}
+  let jumps = 0, walls = 0, rooms = 0
   _n = 'play'
+  for (const {grade,path} of market.cuts) {
+    const first = path[0], last = path.at(-1)
+    const skip = last.marketId-first.marketId-1
+    const range = {黄:[1,2], 红:[4,5], 紫:[7,8]}[grade[0]]
+    check(range.includes(skip) && first.cut === path[1], grade+' 入口或跳过的节点数量不正确')
+    counts[grade[0]]++
+    Eh(first)
+    Zi = -Math.atan2(first.cut.x-St.x,first.cut.z-St.z)
+    check(highTarget(true) === first.next && highTarget() === first.cut, grade+' 主线或朝向识别错误')
+    for (let j=1; j<path.length-1; j++) check(path[j].next === path[j+1], grade+' 中途断开')
+  }
+  check(counts.黄===4 && counts.红===3 && counts.紫===2, '鱼市捷径数量错误')
+  // 在水平投影上求线段交点，再检查相交时脚下的高度差。
+  for (const [low,high] of [[13,18],[12,25],[10,26]]) {
+    const [a,b] = market.stops.slice(low-1,low+1)
+    const [c,d] = market.stops.slice(high-1,high+1)
+    const cross = (x,z,u,v)=>x*v-z*u
+    const det = cross(b.u-a.u,b.v-a.v,d.u-c.u,d.v-c.v)
+    const s = cross(c.u-a.u,c.v-a.v,d.u-c.u,d.v-c.v)/det
+    const t = cross(c.u-a.u,c.v-a.v,b.u-a.u,b.v-a.v)/det
+    check(s>0 && s<1 && t>0 && t<1 && Bo(c.y,d.y,t)-Bo(a.y,b.y,s)>3.6, '上下交叉错误 '+low)
+  }
   for (const b of precincts) {
-    const {p, q, outside, terraces, begin, end, length} = b
-    // 不使用区域名、配色和左右朝向区分玩法。
-    const entry = terraces ? b.bend : b.A === begin ? '先入室' : Math.abs(b.B-end)<.1 ? '后入室' : '中段入室'
-    const signature = [outside[0].form, b.style, entry, outside.map(a=>+a.cross).join('')].join('/')
+    const {p,q,route} = b
+    const signature = route.map(a=>a.form).join('')
     const matches = layouts.get(signature) || []
     matches.push(b.room)
-    layouts.set(signature, matches)
-    check(matches.length <= 2, '布局重复：' + matches.join('、'))
-    check(b.room && outside.every(a=>a.form), '缺少场景定义 ' + p.n)
-    for (const a of outside) {
-      St.set(a.x, a.y + .002, a.z)
+    layouts.set(signature,matches)
+    check(matches.length <= 2, '布局重复 '+matches.join('、'))
+    check(b.room && route.length && route.every(a=>a.form), '缺少场景定义 '+p.n)
+    rooms += Number(route.some(a=>a.room))
+    const main = [p,...route,q]
+    for (let j=0; j<main.length-1; j++) {
+      const a = main[j]
+      check((j ? a.next : p.block.route[0])===main[j+1], '主路断开 '+p.n)
+    }
+    for (const a of [p,...p.variants,q]) {
+      St.set(a.x,a.y+.002,a.z)
       Op()
-      check(Math.abs(pc(a.x,a.y+.24,a.z,1)-a.y)<.075 && penetration(St)<.005, '落点被挡 ' + a.type + ' ' + a.s)
+      const floor = pc(a.x,a.y+.26,a.z,.67)
+      St.y = floor+.002
+      check(Math.abs(floor-a.y)<.09 && penetration(St)<.007, '落点被挡 '+a.type+' '+a.s)
     }
-    Eh(p)
     Ji = p.i
-    const u = terraces?.[0].x ?? b.hallX
-    St.set(p.x+u*Pt(p.a), p.y+.002, p.z-u*ht(p.a))
-    Si.KeyW = true
-    Zi = -p.a
-    let z = 0, visited = false
-    for (let tick=0; tick<length*18; tick++) {
-      if (terraces) {
-        const target = terraces.find(a=>a.z>z+.48) || terraces.at(-1)
-        const x = (St.x-p.x)*Pt(p.a)-(St.z-p.z)*ht(p.a)
-        Zi = -p.a-Math.atan2(target.x-x, Math.max(1,target.z-z))
+    Eh(p)
+    for (const line of [main,...(b.cuts||[]).map(c=>c.path)]) {
+      for (let j=1; j<line.length; j++) {
+        const a = line[j-1], g = line[j]
+        check(runs.some(t=>jumpTest(a,g,t)), b.room+' 无法跳过 '+a.type+' → '+g.type)
+        jumps++
       }
-      nv(1/120)
-      z = (St.x-p.x)*ht(p.a)+(St.z-p.z)*Pt(p.a)
-      if (ne.room || ne.curve) visited = true
-      if (highGame.fail || z>end+1.2) break
     }
-    check(visited && ne===q && !highGame.fail, '绕行失败 ' + b.room)
   }
+  check(rooms>=64, '缺少室内场景')
+  // 在水平方向投射角色的碰撞射线，确认疾走墙和光环分属实体与装饰。
+  for (const p of we.filter(a=>a.travel==='wall')) {
+    const d = Math.hypot(p.next.x-p.x,p.next.z-p.z)/2
+    St.set(p.x+ht(p.a)*d,(p.y+p.next.y)*.5,p.z+Pt(p.a)*d)
+    Op()
+    const hit = dc(St.x,St.y+1,St.z,yn(Pt(p.a),0,ht(p.a)),3)
+    check(hit && hit.distance>1.72 && hit.distance<2.16, '疾走墙缺少实体 '+p.n)
+    walls++
+  }
+  check(walls>0, '未生成疾走墙')
+  highGame.finale = 0
+
   for (const p of we.filter(a=>a.travel)) {
     Eh(p)
     Ji = p.i
@@ -59,8 +131,8 @@ function verifyRoute() {
     Ah(0)
     ie('modes').querySelectorAll('button')[mode].click()
     _n = 'play'
-    const b = precincts.find(t=>t.i===4 && t.inside.some(a=>a.room))
-    const room = b.inside.find(a=>a.room)
+    const b = precincts.find(t=>t.i===4 && t.route.some(a=>a.room))
+    const room = b.route.find(a=>a.room)
     Ji = b.i
     Eh(b.p)
     St.set(room.x,room.y+.002,room.z+.65)
@@ -72,7 +144,18 @@ function verifyRoute() {
     check(ne===[room,starts[4],starts[0]][mode] && An, '复活错误 ' + courseModes[mode])
     if (!mode) check(St.distanceTo(pos)<.01, '休闲复活偏移')
   }
-  return {districts:precincts.length, layouts:layouts.size, bridges:precincts.filter(t=>t.link).length}
+  // 休闲复活位置要跟随船体漂移。
+  journey.mode=0
+  Ji=0
+  const boat = market.stops[3]
+  Eh(boat)
+  for(let k=0;k<60;k++)nv(1/120)
+  check(ne===boat && journey.checkpoint?.p===boat,'移动甲板无法存档')
+  const local = St.clone().sub(yn(boat.x,boat.y,boat.z))
+  highFall()
+  for(let k=0;k<78;k++)nv(1/120)
+  check(ne===boat && An && St.clone().sub(yn(boat.x,boat.y,boat.z)).distanceTo(local)<.04,'移动甲板复活偏移')
+  return {districts:precincts.length, layouts:layouts.size, jumps,rooms,walls,shortcuts:counts}
 }
 
 async function main() {
