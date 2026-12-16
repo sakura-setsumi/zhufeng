@@ -10697,7 +10697,7 @@ function highLand(){
  if(p.pad==='boost'&&lastBoostPad!==p){boostTimer=1.48;lastBoostPad=p;Wo('顺风 · 加速')}
  if(!p.pad)lastBoostPad=lastBouncePad=null
  if(p.pad==='bounce'&&lastBouncePad!==p&&Math.hypot(St.x-p.x,St.z-p.z)<.66){
-   lastBouncePad=p;Ss=Math.sqrt(92*2.48);An=null;Uo=ws=0;Wo('弹跃 · 空中调整方向')
+   lastBouncePad=p;Ss=Math.sqrt(92*2.48);startJumpPose(Ss);An=null;Uo=ws=0;Wo('弹跃 · 空中调整方向')
    return
  }
  const y=St.y-skin
@@ -10903,6 +10903,7 @@ function highView(frameTime){
    if(crouch&&runner.visible){
      runner.position.y-=.48*crouch
      torso.rotation.x=-.77*crouch
+     torso.rotation.y*=1-crouch
      for(const {joint,bend,foot,arm,side} of limbs){
        joint.rotation.x=Bo(joint.rotation.x,arm?-.42:1.63+side*.12,crouch)
        bend.rotation.x=Bo(bend.rotation.x,arm?.61:-2.28,crouch)
@@ -10910,7 +10911,7 @@ function highView(frameTime){
      }
      drapeSkirt()
    }
-   if(h.climb)for(const {joint,bend,arm,side} of limbs)if(arm){joint.rotation.set(2.52,0,side*.23);bend.rotation.x=.26}
+   if(h.climb){torso.rotation.y=0;for(const {joint,bend,arm,side} of limbs)if(arm){joint.rotation.set(2.52,0,side*.23);bend.rotation.x=.26}}
  }
 }
 
@@ -11265,7 +11266,7 @@ function moveBody(dt){
    grounded=floor>hc&&floor<=St.y+.005; if(!grounded&&!Number.isFinite(floor)){for(const [u,v] of [[.055,0],[-.055,0],[0,.055],[0,-.055]]){const edge=pc(St.x+u,St.y+.028,St.z+v,.069);if(edge>hc&&Math.abs(edge-St.y)<.038){grounded=true;break}}}
  }
  if(grounded&&Ss<=0){
-   if(!onFloor){if(hintPoint)clearHint();landing=highRoute?Jn(-Ss/(highGame.roll?145:82),0,.24):Jn(-Ss/110,0,.16);footSound(true,Jn(-Ss/16,.32,1.3))}
+   if(!onFloor){if(hintPoint)clearHint();landJumpPose(Ss);landing=highRoute?Jn(-Ss/(highGame.roll?145:82),0,.24):Jn(-Ss/110,0,.16);footSound(true,Jn(-Ss/16,.32,1.3))}
    Ss=0;yp()
  }else An=ln=null
  if(An&&!ln&&Math.hypot(gc,xc)>3&&St.distanceToSquared(beforeMove)<.000004){
@@ -11309,7 +11310,7 @@ function yp(){kp();if(highRoute){highLand();return}
    }
    if(closest){ne=support=An=closest;return}
  }
- let i=1/0,t=null;for(let e of portMarkers){if(e.port&&Math.abs(e.z-St.z)>12)continue;let n=Math.hypot(e.x-St.x,e.z-St.z);n>=i||n>kn(e.w,e.d)*.76||Te(St.y-e.y)>.68||!jp(e)||(t=e,i=n)}if(!t&&ne.windSpur&&Math.abs(St.y-ne.windSpur.y)<.65&&jp(ne.windSpur)){support=An=ne.windSpur;return}if(t){if(t===hintPoint)clearHint();if(!t.timed&&t!==ne){ne=t;Ji!==t.i&&(Ji=t.i,Wo(ko[Ji]),$i(660,1.4))}if(t.pad==='boost'&&lastBoostPad!==t){lastBoostPad=t;boostTimer=2.35;$i(740,.35);Wo("疾风加速")}else if(t.pad!=='boost'){lastBoostPad=null}if(t.pad==='bounce'&&lastBouncePad!==t){lastBouncePad=t;const goal=t.next,rise=goal?Jn(goal.y-St.y,4.2,7.2):5.2;Ss=Math.sqrt(68*(2.1+rise));ln=An=null;Uo=ws=0;footSound();$i(590,.42);Wo("乘风弹跃");support=t;return}else if(t.pad!=='bounce'){lastBouncePad=null}}An=t||ne;support=t}var ln=null,Sh=null;
+ let i=1/0,t=null;for(let e of portMarkers){if(e.port&&Math.abs(e.z-St.z)>12)continue;let n=Math.hypot(e.x-St.x,e.z-St.z);n>=i||n>kn(e.w,e.d)*.76||Te(St.y-e.y)>.68||!jp(e)||(t=e,i=n)}if(!t&&ne.windSpur&&Math.abs(St.y-ne.windSpur.y)<.65&&jp(ne.windSpur)){support=An=ne.windSpur;return}if(t){if(t===hintPoint)clearHint();if(!t.timed&&t!==ne){ne=t;Ji!==t.i&&(Ji=t.i,Wo(ko[Ji]),$i(660,1.4))}if(t.pad==='boost'&&lastBoostPad!==t){lastBoostPad=t;boostTimer=2.35;$i(740,.35);Wo("疾风加速")}else if(t.pad!=='boost'){lastBoostPad=null}if(t.pad==='bounce'&&lastBouncePad!==t){lastBouncePad=t;const goal=t.next,rise=goal?Jn(goal.y-St.y,4.2,7.2):5.2;Ss=Math.sqrt(68*(2.1+rise));startJumpPose(Ss);ln=An=null;Uo=ws=0;footSound();$i(590,.42);Wo("乘风弹跃");support=t;return}else if(t.pad!=='bounce'){lastBouncePad=null}}An=t||ne;support=t}var ln=null,Sh=null;
 // Physics meshes stay in their original world frame. Cast queries in that frame,
 // then transform contact normals and the rider back onto the rendered surface.
 const rideAxis=yn(),rideFoot=yn(),localStep=yn(),wheelUp=yn(0,1,0)
@@ -11388,6 +11389,7 @@ function nv(i){zo+=i,zp(i),Op(),updateTimed(i);if(highRoute&&highMotion(i))retur
      highGame.aim=goal
      Ss=Math.sqrt(92*(Math.hypot(gc,xc)>10.3?1.53:1.26))
    }else Ss=Math.sqrt(68*(1.6+(goal?Jn(goal.y-St.y,0,4.25):0)))
+   startJumpPose(Ss)
    ln=An=null;Uo=ws=0;footSound()
  }
 
@@ -11890,8 +11892,32 @@ function rescue(){if(highRoute){if(highGame.free){Eh(si);Pr(true);return}if(!hig
  Wo(earlier?"已回到上一处落脚点":ne.j?"已脱困 · 再按 R 可后退一站":"已回到区域起点")
 }
 ie("rescue").onclick=()=>{Jp();rescue()}
-function Eh(i){if(highRoute){leaveVista();safeHigh(i,true);highGame.held=false;highGame.free=null;highGame.finale=0}clearHint();stepVelocity=stepOffset=0;guide=null;stride=0;landing=0;boostTimer=0;lastBoostPad=lastBouncePad=null;resetTimed();resetMagic();ln=null,zp(0),support=An=ne=i;let t=highRoute||i.j?0:1.8;St.set(i.x-ht(i.a)*t,i.y,i.z-Pt(i.a)*t),gc=xc=Ss=ws=Uo=uv=0,_c=-.14+bp(i),Zi=-i.dir,wh(),vh=bp(i),ev(),kp()}function Ah(i){if(highRoute){highGame.best=0;highGame.flow=0;ie("skyTour").hidden=true;journey.practice=i!==0;journey.misses.clear();showModes(true)}ie("rescue").hidden=true;lastRescue=-Infinity;hv=Ji=i,zo=Th=0,resetShards(),Eh(starts[i]),_n="menu",ie("title").textContent="\u9010\u98CE",ie("sub").textContent=highRoute?"云巅线　·　从海港到云上 1,500 米":"十境之间\u3000\xB7\u3000自由视角跑酷",ie("start").innerHTML="\u5F00\u59CB\u65C5\u7A0B <b>\u27F6</b>",ie("tag").textContent="W I N D B O R N E　 /　 "+String(i+1).padStart(2,"0")+" — 10",[...ie("chapters").children].forEach((t,e)=>t.classList.toggle("sel",i===e))}ko.forEach((i,t)=>{let e=document.createElement("button");e.innerHTML="<span>"+String(t+1).padStart(2,"0")+"</span>"+i,e.onclick=()=>Ah(t),ie("chapters").append(e)});
+function Eh(i){if(highRoute){leaveVista();safeHigh(i,true);highGame.held=false;highGame.free=null;highGame.finale=0}clearHint();stepVelocity=stepOffset=0;guide=null;stride=0;landing=0;resetJumpPose();boostTimer=0;lastBoostPad=lastBouncePad=null;resetTimed();resetMagic();ln=null,zp(0),support=An=ne=i;let t=highRoute||i.j?0:1.8;St.set(i.x-ht(i.a)*t,i.y,i.z-Pt(i.a)*t),gc=xc=Ss=ws=Uo=uv=0,_c=-.14+bp(i),Zi=-i.dir,wh(),vh=bp(i),ev(),kp()}function Ah(i){if(highRoute){highGame.best=0;highGame.flow=0;ie("skyTour").hidden=true;journey.practice=i!==0;journey.misses.clear();showModes(true)}ie("rescue").hidden=true;lastRescue=-Infinity;hv=Ji=i,zo=Th=0,resetShards(),Eh(starts[i]),_n="menu",ie("title").textContent="\u9010\u98CE",ie("sub").textContent=highRoute?"云巅线　·　从海港到云上 1,500 米":"十境之间\u3000\xB7\u3000自由视角跑酷",ie("start").innerHTML="\u5F00\u59CB\u65C5\u7A0B <b>\u27F6</b>",ie("tag").textContent="W I N D B O R N E　 /　 "+String(i+1).padStart(2,"0")+" — 10",[...ie("chapters").children].forEach((t,e)=>t.classList.toggle("sel",i===e))}ko.forEach((i,t)=>{let e=document.createElement("button");e.innerHTML="<span>"+String(t+1).padStart(2,"0")+"</span>"+i,e.onclick=()=>Ah(t),ie("chapters").append(e)});
 let guide=null,support=null,third=true,stride=0,landing=0
+const jumpPose={active:false,running:false,lead:-1,v0:10,air:0,land:0,landStyle:0,drop:0,tx:0,ty:0,init:false}
+function resetJumpPose(){
+ jumpPose.active=false;jumpPose.running=false;jumpPose.air=0;jumpPose.land=0;jumpPose.drop=0;jumpPose.tx=0;jumpPose.ty=0;jumpPose.init=false
+}
+function startJumpPose(vy){
+ const speed=Math.hypot(gc,xc)
+ const moveInput=Math.abs(Es[0])+Math.abs(Es[1])+(Si.KeyW||Si.KeyA||Si.KeyS||Si.KeyD?1:0)
+ const running=speed>=2.2||(speed>=1.45&&moveInput>0)
+ if(running){
+   const swing=ht(stride)
+   jumpPose.lead=Math.abs(swing)>.14?(swing>=0?1:-1):-jumpPose.lead
+ }
+ jumpPose.active=true
+ jumpPose.running=running
+ jumpPose.v0=Math.max(vy||0,8.5)
+ jumpPose.air=0
+ jumpPose.land=0
+}
+function landJumpPose(impactVy){
+ jumpPose.landStyle=jumpPose.running?1:0
+ jumpPose.land=Jn(Math.abs(impactVy)/9.5,.72,1)
+ jumpPose.active=false
+ jumpPose.air=0
+}
 // Project onto nearby course segments independently of the respawn checkpoint.
 function target(){if(highRoute)return highTarget();if(flight)return flight.p.next;
  if(An&&support?.detour){
@@ -12449,12 +12475,13 @@ function makeQingheSkirt(){
        const i=j*n+k,{c,s,pleat}=folds[i]
        const angle=Bo(left,right,Jn(.5+c*1.32))
        const ridge=pleat*(.003+.015*t)
+       const liftBias=Jn((angle-.45)/.95)
        const w=.158+.047*hip+.078*fall+ridge
-       const d=.116+.036*hip+.061*fall+ridge+.026*swing*fall
-       const a=Bo(lean,angle,hip*hip)*(1-.12*fall)
+       const d=.116+.036*hip+.061*fall+ridge+.026*swing*fall+(s<0?.018*liftBias*fall:0)
+       const a=Bo(lean,angle,hip*hip)*(1-(.12-.06*liftBias)*fall)
        const tuck=Jn((-lean-.25)*2)
        const h=.164*(1-hip)-len+.013*fall*fall*ht(k*No*5/n+stride)*swing
-       const z=s*d*(1-.38*tuck*fall)+.017*fall*fall*swing
+       const z=s*d*(1-.38*tuck*fall)+.017*fall*fall*swing*(1-.5*liftBias)
        pos.setXYZ(i,c*w,.936+h*Pt(a)-z*ht(a),h*ht(a)+z*Pt(a))
      }
    }
@@ -12475,24 +12502,148 @@ function follow(dt,menu){
  if(An)stride+=dt*speed*1.48
  runner.position.set(St.x,St.y,-St.z)
  runner.rotation.y=Zi
- const run=Jn(speed/8)
- torso.rotation.x=An?-.18*run:-.14
- if(An)runner.position.y+=run*(.022-.046*Pt(2*stride))
- for(const {joint,bend,foot,arm,side} of limbs){
-   const phase=side*ht(stride),lift=side*Pt(stride)
-   if(arm){
-     joint.rotation.x=An?-.125-run*(.4+.65*phase):-.2-side*.74
-     joint.rotation.z=side*(An?.23+.05*run:.92)
-     bend.rotation.x=An?.19+run*(1.1-.17*phase):.48
-     bend.userData.curl(highGame.climb?.32:An?.1+run*(.54-.05*phase):.04)
-   }else{
-     joint.rotation.x=An?.035+run*(.12+.71*phase):.32+side*.56
-     joint.rotation.z=side*(An?.008:.09)
-     bend.rotation.x=An?-.07-run*(.18+.91*Math.max(0,lift)):-.89+side*.14
-     // 支撑阶段让鞋底贴平，抬腿后再绷脚。
-     foot.rotation.x=An?-.5*(joint.rotation.x+bend.rotation.x)-.32*run*Math.max(0,lift):-.36
+ const run=Jn(speed/8),flying=!!(flight||highGame.free)
+ if(!An&&!flying){
+   if(!jumpPose.active)startJumpPose(Math.max(Math.abs(Ss),9))
+   jumpPose.air+=dt
+ }else{
+   if(flying)jumpPose.active=false
+   if(jumpPose.land>0){
+     const decay=jumpPose.landStyle===0&&run<.2?4.5:11.5
+     jumpPose.land=Math.max(0,jumpPose.land*Math.exp(-dt*decay)-dt*.1)
    }
  }
+ const landEase=jumpPose.land*jumpPose.land*(3-2*jumpPose.land)
+ const vLand=An&&jumpPose.landStyle===0?landEase*(1-Jn(run*1.4)):0
+ const rLand=An&&jumpPose.landStyle===1?landEase*.55:0
+ const vNorm=Jn(Ss/jumpPose.v0,-1,1)
+ const launch=Jn(jumpPose.air/.065)
+ const vRise=Jn((vNorm+.52)/.48)
+ const rPeak=Jn((vNorm+.58)/.5)
+ let targetTorsoX=An?-.18*run:-.16
+ let targetTorsoY=0
+ let targetDrop=0
+ if(An){
+   if(vLand>0)targetTorsoX=Bo(targetTorsoX,-.46,vLand)
+   else if(rLand>0)targetTorsoX-=.15*rLand
+ }else if(flying){
+   targetTorsoX=-.24
+ }else if(!jumpPose.running){
+   // 静止垂直跳：起跳爆发舒展，上升至顶点挺直，下落微前倾准备缓冲。
+   targetTorsoX=Bo(-.2,Bo(-.18,.05,vRise),launch)
+ }else{
+   // 跑动跨步跳：微前倾并配合前跨腿做轻微对侧转体。
+   targetTorsoX=Bo(-.26,-.16,rPeak)
+   targetTorsoY=-jumpPose.lead*.16*rPeak
+ }
+ const rate=An?18:jumpPose.air<.18?26:16
+ const blend=jumpPose.init?1-Math.exp(-dt*rate):1
+ jumpPose.tx=Bo(jumpPose.tx,targetTorsoX,blend)
+ jumpPose.ty=Bo(jumpPose.ty,targetTorsoY,blend)
+ torso.rotation.x=jumpPose.tx
+ torso.rotation.y=jumpPose.ty
+ let landHip=0,landKnee=0
+ for(const limb of limbs){
+   const {joint,bend,foot,arm,side}=limb
+   const phase=side*ht(stride),lift=side*Pt(stride)
+   let jx,jz,bx,fx=0,curl=.1
+   if(arm){
+     if(An){
+       jx=-.125-run*(.4+.65*phase)
+       jz=side*(.23+.05*run)
+       bx=.19+run*(1.1-.17*phase)
+       curl=highGame.climb?.32:.1+run*(.54-.05*phase)
+       if(vLand>0){
+         // 垂直跳落地缓冲：双臂对称向前平伸维持重心平衡。
+         jx=Bo(jx,1.54-targetTorsoX,vLand)
+         jz=Bo(jz,side*.21,vLand)
+         bx=Bo(bx,.2,vLand)
+         curl=Bo(curl,.16,vLand)
+       }
+     }else if(flying){
+       jx=-.34-targetTorsoX
+       jz=side*.52
+       bx=.36
+       curl=.14
+     }else if(!jumpPose.running){
+       // 静止垂直跳：双臂对称斜前上方高举，远离长发防穿模，下落时顺势回落至前平举。
+       const armWorldX=Bo(.95,Bo(1.5,2.44,vRise),launch)
+       jx=armWorldX-targetTorsoX
+       jz=side*Bo(.26,.24,vRise)
+       bx=Bo(.54,Bo(.26,.46,vRise),launch)
+       curl=Bo(.36,.24,vRise)
+     }else{
+       // 跑动跨步跳：前跨腿对侧臂前上屈肘高举，同侧臂自然侧后摆屈肘平衡。
+       const isLeadArm=side===-jumpPose.lead
+       const armWorldX=isLeadArm?Bo(1.12,1.68,rPeak):Bo(-.22,-.66,rPeak)
+       jx=armWorldX-targetTorsoX
+       jz=side*(isLeadArm?Bo(.32,.46,rPeak):Bo(.3,.44,rPeak))
+       bx=isLeadArm?Bo(.92,1.32,rPeak):Bo(.78,1.12,rPeak)
+       curl=isLeadArm?.56:.44
+     }
+     if(highGame.climb)curl=.32
+     const s=limb.pose||(limb.pose={jx,jz,bx,fx:0,curl})
+     if(!jumpPose.init){s.jx=jx;s.jz=jz;s.bx=bx;s.curl=curl}
+     else{s.jx=Bo(s.jx,jx,blend);s.jz=Bo(s.jz,jz,blend);s.bx=Bo(s.bx,bx,blend);s.curl=Bo(s.curl,curl,blend)}
+     joint.rotation.x=s.jx
+     joint.rotation.z=s.jz
+     bend.rotation.x=s.bx
+     bend.userData.curl(s.curl)
+   }else{
+     if(An){
+       jx=.035+run*(.12+.71*phase)
+       jz=side*.008
+       bx=-.07-run*(.18+.91*Math.max(0,lift))
+       // 支撑阶段让鞋底贴平，抬腿后再绷脚。
+       fx=-.5*(jx+bx)-.32*run*Math.max(0,lift)
+       if(vLand>0){
+         // 垂直跳落地缓冲：双膝对称深屈下蹲、双脚平踩地面。
+         jx=Bo(jx,1.06,vLand)
+         jz=Bo(jz,side*.03,vLand)
+         bx=Bo(bx,-1.72,vLand)
+         fx=Bo(fx,.62,vLand)
+       }else if(rLand>0){
+         jx+=.28*rLand
+         bx-=.5*rLand
+         fx=-.45*(jx+bx)
+       }
+     }else if(flying){
+       jx=-.16+side*.12
+       jz=side*.05
+       bx=-.42-side*.12
+       fx=-.48
+     }else if(!jumpPose.running){
+       // 静止垂直跳：上升及顶点双腿对称并拢蹬直绷脚，下落对称屈膝迎地。
+       jx=Bo(.22,Bo(.46,.02,vRise),launch)
+       jz=side*.02
+       bx=Bo(-.36,Bo(-.72,-.06,vRise),launch)
+       fx=Bo(-.34,Bo(-.05,-.56,vRise),launch)
+     }else{
+       // 跑动跨步跳：前跨腿高抬屈膝收束防穿墙，后蹬腿向后拉展微屈绷脚。
+       const isLead=side===jumpPose.lead
+       jx=isLead?Bo(.78,1.26,rPeak):Bo(-.18,-.56,rPeak)
+       jz=side*(isLead?.07:.055)
+       bx=isLead?Bo(-.52,-1.24,rPeak):Bo(-.18,Bo(-.64,-.92,rPeak),launch)
+       fx=isLead?Bo(.08,-.1,rPeak):Bo(-.24,-.54,rPeak)
+     }
+     const s=limb.pose||(limb.pose={jx,jz,bx,fx,curl:0})
+     if(!jumpPose.init){s.jx=jx;s.jz=jz;s.bx=bx;s.fx=fx}
+     else{s.jx=Bo(s.jx,jx,blend);s.jz=Bo(s.jz,jz,blend);s.bx=Bo(s.bx,bx,blend);s.fx=Bo(s.fx,fx,blend)}
+     joint.rotation.x=s.jx
+     joint.rotation.z=s.jz
+     bend.rotation.x=s.bx
+     foot.rotation.x=s.fx
+     landHip+=.5*s.jx
+     landKnee+=.5*s.bx
+   }
+ }
+ if(An&&(vLand>0||rLand>0)){
+   const squatDrop=Math.max(0,.934-(.431*Pt(landHip)+.503*Pt(landHip+landKnee)))
+   targetDrop=squatDrop*(vLand>0?Jn(vLand*3):rLand)
+ }
+ jumpPose.drop=Bo(jumpPose.drop,targetDrop,blend)
+ if(An)runner.position.y+=run*(.022-.046*Pt(2*stride))-jumpPose.drop
+ jumpPose.init=true
  drapeSkirt()
 // Sweep the centre and the near plane around the player's eye.
  const portrait=Si.KeyC&&!highGame.look&&!highGame.finale&&!highGame.slide&&!highGame.roll
