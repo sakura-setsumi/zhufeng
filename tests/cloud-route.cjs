@@ -52,6 +52,45 @@ function verifyRoute() {
   const counts = {黄:0, 红:0, 紫:0}
   let jumps = 0, walls = 0, rooms = 0
   _n = 'play'
+  // 原地起跳、空中改变方向和助跑跳共用距离曲线。
+  const savedThird=third
+  third=true
+  Eh(starts[0])
+  const cameraYaw=Zi, cameraPitch=_c
+  startJumpPose(10)
+  check(!jumpPose.running && jumpPose.armScale===0,'原地起跳不应有最低摆臂')
+  An=null
+  St.x+=3;Ss=0
+  follow(1/60,false)
+  check(Math.abs(jumpPose.armScale-.3)<.001,'原地跳后横移三米应有三成摆臂')
+  St.x+=4
+  follow(1/60,false)
+  check(jumpPose.armScale===.6,'六米以上摆臂应封顶')
+  Eh(starts[0])
+  gc=8
+  startJumpPose(10)
+  check(jumpPose.running && jumpPose.armScale>0 && jumpPose.armScale<=.6,'助跑摆幅异常')
+  Eh(starts[0])
+  Si.KeyW=true
+  const wheel=deltaY=>yc.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true}))
+  wheel(-180)
+  $p(210,90,true)
+  yc.dispatchEvent(new MouseEvent('contextmenu',{button:2,cancelable:true,bubbles:true}))
+  bs.position.set(St.x,St.y+jy,-St.z)
+  follow(1/60,false)
+  check(orbitCamera.zoom<4.6 && orbitCamera.distance<4.6,'滚轮拉近失败')
+  check(Si.KeyW && Zi===cameraYaw && _c===cameraPitch && runner.rotation.y===Zi,'环视改变角色或中断移动')
+  check(Math.abs(bs.rotation.y-Zi)>.1 && Math.abs(bs.rotation.x-_c)>.1,'环视没有作用于镜头')
+  for(let i=0;i<18;i++)wheel(-160)
+  check(orbitCamera.zoom>=1,'拉近限位异常')
+  for(let i=0;i<24;i++)wheel(180)
+  check(orbitCamera.zoom<=7.5 && orbitCamera.zoom>4.6,'拉远限位异常')
+  yc.dispatchEvent(new PointerEvent('pointerdown',{button:1,cancelable:true}))
+  check(orbitCamera.zoom===4.6 && orbitCamera.yaw===0 && orbitCamera.pitch===0,'中键复位失败')
+  switchView();wheel(-180)
+  check(orbitCamera.zoom===4.6,'第一人称滚轮误触发')
+  third=savedThird
+  Eh(starts[0])
   for (const {grade,path} of market.cuts) {
     const first = path[0], last = path.at(-1)
     const skip = last.marketId-first.marketId-1
